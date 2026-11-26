@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f7f4" />
+    <meta name="description" content="ResearchOS builds source-backed technical research briefs with page-level citations." />
+    <title>ResearchOS · Evidence workspace</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="./index.html" aria-label="ResearchOS home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>ResearchOS<span class="brand-dot">.</span></span>
+        </a>
+
+        <div class="sidebar-label">RESEARCH ROOM</div>
+        <div class="workspace-card">
+          <span class="workspace-icon" aria-hidden="true">⌘</span>
+          <span><strong>Evidence workspace</strong><small>Local research library</small></span>
+        </div>
+        <button class="new-research-button" id="new-research" type="button"><span aria-hidden="true">＋</span> New research</button>
+
+        <section class="sidebar-section document-section">
+          <div class="section-heading"><span>YOUR DOCUMENTS</span><button class="small-add" id="add-document" type="button" aria-label="Add a document">＋</button></div>
+          <p class="sidebar-hint">PDF, DOCX, TXT, or Markdown</p>
+          <input id="document-input" type="file" accept=".pdf,.docx,.txt,.md" hidden />
+          <div class="document-list" id="document-list"><p class="empty-sidebar">Uploaded files stay in this project folder.</p></div>
+        </section>
+
+        <section class="sidebar-section history-section">
+          <div class="section-heading"><span>RESEARCH HISTORY</span><span class="section-count" id="history-count">0</span></div>
+          <div class="history-list" id="history-list"><p class="empty-sidebar">Your completed research will appear here.</p></div>
+        </section>
+
+        <section class="ai-settings" aria-label="AI provider settings">
+          <div class="ai-settings-heading"><span>AI PROVIDER</span><span id="ai-status">Local mode</span></div>
+          <label for="provider-select">Provider</label>
+          <select id="provider-select">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+          </select>
+          <label for="model-input">Model</label>
+          <input id="model-input" type="text" spellcheck="false" placeholder="Provider default" />
+          <label for="api-key-input">API key</label>
+          <input id="api-key-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste provider key" />
+          <p class="ai-note" id="ai-note">Key stays in server memory. Leave blank to use a server environment key.</p>
+          <button class="save-ai-button" id="save-ai" type="button">Save provider settings</button>
+        </section>
+
+        <div class="sidebar-footer"><span class="privacy-dot" aria-hidden="true"></span><span>Research files stay on this machine.</span><button id="privacy-button" type="button">Privacy</button></div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Research room</span><b>/</b><strong>Evidence workspace</strong></div>
+          <div class="topbar-right"><span class="provider-indicator"><i id="provider-dot"></i><span id="provider-label">Local evidence mode</span></span><button class="mobile-ai-button" id="mobile-ai" type="button">AI settings</button></div>
+        </header>
+
+        <div class="page-wrap">
+          <section class="hero">
+            <div class="hero-copy">
+              <div class="eyebrow"><span></span> MULTI-AGENT RESEARCH <b>/</b> SOURCE TRACEABLE</div>
+              <h1>Research with<br /><em>receipts.</em></h1>
+              <p>Ask a technical question. Follow the evidence from source passages to a report you can inspect.</p>
+            </div>
+            <div class="hero-orbit" aria-hidden="true"><div class="orbit-line"></div><div class="orbit-line orbit-line-two"></div><div class="orbit-center">R</div><i class="orbit-node node-a"></i><i class="orbit-node node-b"></i><i class="orbit-node node-c"></i></div>
+          </section>
+
+          <section class="question-panel" aria-labelledby="question-title">
+            <div class="question-panel-heading"><span class="sparkle" aria-hidden="true">✳</span><div><h2 id="question-title">What should we research?</h2><p>The planner breaks your question into focused searches.</p></div><span class="source-badge"><i></i> EVIDENCE FIRST</span></div>
+            <label class="sr-only" for="question-input">Technical research question</label>
+            <textarea id="question-input" rows="3" maxlength="2000" placeholder="e.g. How do retrieval-augmented generation systems reduce hallucinations, and what are their limits?"></textarea>
+            <div class="question-controls">
+              <div class="source-options" aria-label="Approved sources">
+                <span class="controls-label">SEARCH</span>
+                <label><input type="checkbox" value="arxiv" checked /><span>arXiv</span></label>
+                <label><input type="checkbox" value="crossref" checked /><span>Crossref</span></label>
+                <label><input type="checkbox" value="documents" checked /><span>Your documents</span></label>
+              </div>
+              <button class="primary-button" id="start-research" type="button">Start research <span aria-hidden="true">↗</span></button>
+            </div>
+            <p class="transmission-note">With AI enabled, your question and retrieved text excerpts go to the selected provider. Full uploaded files stay local.</p>
+          </section>
+
+          <section class="progress-panel" id="progress-panel" hidden>
+            <div class="progress-heading"><div><div class="eyebrow small">RESEARCH IN PROGRESS</div><h2 id="progress-question">Preparing your research…</h2></div><span class="running-badge" id="progress-status"><i></i> WORKING</span></div>
+            <div class="agent-steps" id="agent-steps"></div>
+          </section>
+
+          <section class="report-panel" id="report-panel" hidden>
+            <div class="report-header"><div><div class="eyebrow small">RESEARCH BRIEF</div><h2 id="report-title">Evidence review</h2><p id="report-summary"></p></div><div class="download-actions"><button class="secondary-button" id="download-markdown" type="button" disabled>↓ Markdown</button><button class="primary-button compact" id="download-pdf" type="button" disabled>↓ PDF report</button></div></div>
+
+            <div class="result-grid">
+              <article class="report-card">
+                <div class="card-heading"><span class="card-icon report-icon" aria-hidden="true">≡</span><div><strong>Structured report</strong><small>Findings with source identifiers</small></div><span class="format-badge">MD</span></div>
+                <pre class="report-content" id="report-content"></pre>
+              </article>
+              <aside class="evidence-column">
+                <section class="evidence-card">
+                  <div class="card-heading"><span class="card-icon source-icon" aria-hidden="true">↗</span><div><strong>Sources & passages</strong><small>Open the origin or inspect the quote</small></div><span class="card-count" id="source-count">0</span></div>
+                  <div class="source-list" id="source-list"></div>
+                </section>
+                <section class="claim-card">
+                  <div class="card-heading"><span class="card-icon check-icon" aria-hidden="true">✓</span><div><strong>Fact check</strong><small>Every accepted claim needs a matching quote</small></div></div>
+                  <div class="claim-list" id="claim-list"></div>
+                </section>
+              </aside>
+            </div>
+
+            <section class="feedback-panel" id="feedback-panel">
+              <div><strong>Was this research useful?</strong><small>Your feedback stays in this local history.</small></div>
+              <div class="feedback-actions"><button class="feedback-button" data-rating="1" type="button">Useful</button><button class="feedback-button" data-rating="-1" type="button">Needs work</button></div>
+              <span class="feedback-thanks" id="feedback-thanks" hidden>Feedback saved</span>
+            </section>
+          </section>
+
+          <section class="empty-state" id="empty-state">
+            <div class="empty-mark" aria-hidden="true">✳</div>
+            <h2>Every finding should lead back to evidence.</h2>
+            <p>Upload papers or start with approved scholarly catalogs. ResearchOS flags unsupported claims instead of filling gaps with invented citations.</p>
+            <div class="agent-legend"><span><i>01</i> Plan</span><b>→</b><span><i>02</i> Research</span><b>→</b><span><i>03</i> Retrieve</span><b>→</b><span><i>04</i> Verify</span><b>→</b><span><i>05</i> Write</span></div>
+          </section>
+
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+          <footer class="page-footer"><span>ResearchOS <b>·</b> Evidence-first technical research</span><span>arXiv and Crossref abstracts <b>·</b> uploaded PDF pages when available</span></footer>
+        </div>
+      </main>
+    </div>
+    <dialog id="privacy-dialog" class="privacy-dialog">
+      <form method="dialog"><button class="dialog-close" aria-label="Close privacy details">×</button></form>
+      <div class="eyebrow small">LOCAL WORKSPACE</div><h2>What leaves this machine?</h2>
+      <p>Uploaded files and extracted text are stored in this project’s local <code>data/</code> folder. Document search runs locally using a downloaded sentence-embedding model when available.</p>
+      <p>When an AI provider is configured, ResearchOS sends your question, focused subquestions, and selected evidence excerpts to that provider for planning and claim review. Full uploaded files are not sent. Research searches query only the selected arXiv and Crossref APIs.</p>
+      <p>Provider keys entered in settings stay in server memory and are not written to the database or browser storage.</p>
+      <button class="primary-button" value="close">Close</button>
+    </dialog>
+  </body>
+</html>
