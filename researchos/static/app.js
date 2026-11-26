@@ -8,7 +8,10 @@
     anthropic: "claude-haiku-4-5-20251001",
     gemini: "gemini-3.8-flash",
     openrouter: "openai/gpt-6-luna",
+    "ollama-local": "gemma4",
+    "ollama-cloud": "gemma4:31b",
   };
+  const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
   const state = { sessionId: loadSessionId(), current: null, pollTimer: null, toastTimer: null, documents: [] };
 
   const $ = (selector) => document.querySelector(selector);
@@ -25,6 +28,7 @@
     provider: $("#provider-select"),
     model: $("#model-input"),
     key: $("#api-key-input"),
+    ollamaUrl: $("#ollama-url-input"),
     aiStatus: $("#ai-status"),
     aiNote: $("#ai-note"),
     toast: $("#toast"),
@@ -80,13 +84,39 @@
     if (!ai) return;
     if ([...refs.provider.options].some((option) => option.value === ai.provider)) refs.provider.value = ai.provider;
     refs.model.value = ai.model || DEFAULT_MODELS[ai.provider] || "";
+    refs.ollamaUrl.value = ai.base_url || DEFAULT_OLLAMA_URL;
     refs.key.value = "";
-    refs.aiStatus.textContent = ai.configured ? `${ai.label} · ${ai.key_source === "environment" ? "server key" : "ready"}` : "Local mode";
-    $("#provider-label").textContent = ai.configured ? `${ai.label} configured` : "Local evidence mode";
-    $("#provider-dot").parentElement.classList.toggle("connected", Boolean(ai.configured));
-    refs.aiNote.textContent = ai.key_source === "environment"
-      ? "Using the server environment key. An optional session key stays in server memory only."
-      : "Keys stay in server memory for this session. Leave blank to use a server environment key.";
+    refs.aiStatus.textContent = ai.provider === "ollama-local"
+      ? "Ollama local selected"
+      : ai.configured ? `${ai.label} · ${ai.key_source === "environment" ? "server key" : "ready"}` : "No API key";
+    $("#provider-label").textContent = ai.provider === "ollama-local"
+      ? "Ollama local selected"
+      : ai.configured ? `${ai.label} configured` : "Local evidence mode";
+    $("#provider-dot").parentElement.classList.toggle("connected", Boolean(ai.configured && ai.key_source !== "local"));
+    syncProviderFields(ai);
+  }
+
+  function syncProviderFields(ai = null) {
+    const localOllama = refs.provider.value === "ollama-local";
+    const cloudOllama = refs.provider.value === "ollama-cloud";
+    $("#ollama-url-field").hidden = !localOllama;
+    $("#api-key-field").hidden = localOllama;
+    $("#api-key-field label").textContent = cloudOllama ? "Ollama Cloud API key" : "API key";
+    refs.key.placeholder = cloudOllama ? "Paste Ollama API key" : "Paste provider key";
+    if (localOllama) {
+      refs.aiNote.textContent = "No API key needed. Start Ollama, pull the selected model, then use its local server URL.";
+      $(".transmission-note").textContent = "Your question and retrieved excerpts go to your configured Ollama server. With the default URL, processing stays on this machine.";
+    } else if (cloudOllama) {
+      refs.aiNote.textContent = ai?.key_source === "environment"
+        ? "Using OLLAMA_API_KEY from the server environment. A session key stays in memory only."
+        : "Create a key at ollama.com/settings/keys. It stays in server memory and is not saved to the browser or database.";
+      $(".transmission-note").textContent = "Your question and retrieved excerpts are sent to Ollama Cloud for analysis. Full uploaded files stay local.";
+    } else {
+      refs.aiNote.textContent = ai?.key_source === "environment"
+        ? "Using the server environment key. An optional session key stays in server memory only."
+        : "Keys stay in server memory for this session. Leave blank to use a server environment key.";
+      $(".transmission-note").textContent = "With AI enabled, your question and retrieved text excerpts go to the selected provider. Full uploaded files stay local.";
+    }
   }
 
   function renderDocuments(documents) {
@@ -359,7 +389,12 @@
     try {
       const saved = await apiJson("/api/ai-config", {
         method: "POST",
-        body: JSON.stringify({ provider: refs.provider.value, model: refs.model.value.trim(), api_key: refs.key.value }),
+        body: JSON.stringify({
+          provider: refs.provider.value,
+          model: refs.model.value.trim(),
+          api_key: refs.key.value,
+          base_url: refs.ollamaUrl.value.trim(),
+        }),
       });
       updateAI(saved.ai);
       $(".ai-settings").classList.remove("mobile-open");
@@ -411,6 +446,8 @@
   refs.provider.addEventListener("change", () => {
     refs.model.value = DEFAULT_MODELS[refs.provider.value] || "";
     refs.key.value = "";
+    if (!refs.ollamaUrl.value) refs.ollamaUrl.value = DEFAULT_OLLAMA_URL;
+    syncProviderFields();
   });
 
   refreshWorkspace().catch((error) => showToast(`Could not load workspace: ${error.message}`, true));

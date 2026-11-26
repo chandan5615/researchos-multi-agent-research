@@ -10,7 +10,7 @@ ResearchOS is a local research workspace for technical questions. It searches se
 - Run a five-step workflow: planner, scholarly search, document retrieval, fact checking, and report writing.
 - Keep research history and usefulness feedback in a local SQLite database.
 - Export reports as Markdown and PDF.
-- Choose OpenAI, Anthropic, Google Gemini, or OpenRouter, or use the evidence-only fallback with no key.
+- Choose OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama Local, or Ollama Cloud, or use the evidence-only fallback with no key.
 
 ResearchOS only creates supported findings when a returned evidence ID and exact quote match a retrieved passage. Reports do not invent a source entry when retrieval returns nothing. PDF page numbers come from extracted PDF page boundaries; scholarly catalog entries point to abstracts and do not claim publisher page numbers.
 
@@ -36,6 +36,13 @@ python run.py
 Open [http://127.0.0.1:8081](http://127.0.0.1:8081). The server binds to localhost by default. Stop it with `Ctrl+C`.
 
 Add provider keys in the AI settings panel for the current browser session, or place a key in `.env` and restart the server. The runner reads simple `KEY=value` entries from `.env` without a dotenv dependency. The settings panel sends a session key to the local server, which keeps it in process memory for up to 90 minutes of inactivity. It is not written to SQLite or browser storage. `.env` is ignored by Git. Model names are editable because provider catalogs change; defaults are in `.env.example`.
+
+### Ollama
+
+- **Local:** install and start Ollama, run `ollama pull gemma4` (or pull the model you want), then choose **Ollama (local)**. The default server URL is `http://127.0.0.1:11434`; change it in AI settings if your Ollama server uses another root URL. Local requests need no API key and request JSON output from Ollama's local chat endpoint.
+- **Cloud:** choose **Ollama Cloud (API key)**, enter an API key from [Ollama API keys](https://ollama.com/settings/keys), and use a cloud model (the default is `gemma4:31b`). Cloud requests go directly to `https://ollama.com/api/chat`. Ollama Cloud currently does not support structured output mode, so ResearchOS asks for JSON and validates the returned JSON before using it.
+
+For Cloud, a local Ollama installation is not required. Cloud prompts are processed by Ollama's cloud service; local prompts stay on the configured Ollama server. [Ollama's local chat API](https://docs.ollama.com/api/chat) accepts the `format: json` option, while its [Cloud API](https://docs.ollama.com/cloud/api) uses a bearer API key and returns the response in `message.content`.
 
 Optional server settings:
 

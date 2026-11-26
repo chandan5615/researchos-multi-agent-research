@@ -8,14 +8,24 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-PROVIDERS = ("openai", "anthropic", "gemini", "openrouter")
-PROVIDER_LABELS = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Google Gemini", "openrouter": "OpenRouter"}
+PROVIDERS = ("openai", "anthropic", "gemini", "openrouter", "ollama-local", "ollama-cloud")
+PROVIDER_LABELS = {
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "gemini": "Google Gemini",
+    "openrouter": "OpenRouter",
+    "ollama-local": "Ollama (local)",
+    "ollama-cloud": "Ollama Cloud",
+}
 PROVIDER_DEFAULTS = {
     "openai": ("OPENAI_API_KEY", "OPENAI_MODEL", "gpt-6-luna"),
     "anthropic": ("ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "claude-haiku-4-5-20251001"),
     "gemini": ("GEMINI_API_KEY", "GEMINI_MODEL", "gemini-3.8-flash"),
     "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", "openai/gpt-6-luna"),
+    "ollama-local": ("", "OLLAMA_LOCAL_MODEL", "gemma4"),
+    "ollama-cloud": ("OLLAMA_API_KEY", "OLLAMA_CLOUD_MODEL", "gemma4:31b"),
 }
+OLLAMA_LOCAL_DEFAULT_URL = "http://127.0.0.1:11434"
 
 
 class ModelError(RuntimeError):
@@ -25,10 +35,16 @@ class ModelError(RuntimeError):
 def environment_key(provider: str) -> str | None:
     if provider not in PROVIDERS:
         return None
+    if provider == "ollama-local":
+        return None
     names = [PROVIDER_DEFAULTS[provider][0]]
     if provider == "gemini":
         names.append("GOOGLE_API_KEY")
     return next((os.environ[name].strip() for name in names if os.environ.get(name, "").strip()), None)
+
+
+def ollama_local_url() -> str:
+    return os.environ.get("OLLAMA_HOST", OLLAMA_LOCAL_DEFAULT_URL).strip().rstrip("/") or OLLAMA_LOCAL_DEFAULT_URL
 
 
 def model_default(provider: str) -> str:
@@ -58,8 +74,21 @@ def _post_json(url: str, headers: dict[str, str], body: dict[str, Any]) -> dict[
 def _message(provider: str, config: dict[str, str], system: str, prompt: str) -> str:
     key = config.get("api_key") or environment_key(provider)
     model = config.get("model") or model_default(provider)
-    if not key:
+    if not key and provider != "ollama-local":
         raise ModelError("Add an API key for the selected AI provider or set its environment variable.")
+    if provider in {"ollama-local", "ollama-cloud"}:
+        base_url = config.get("base_url") if provider == "ollama-local" else "https://ollama.com"
+        base_url = str(base_url or ollama_local_url()).rstrip("/")
+        headers = {"Authorization": f"Bearer {key}"} if provider == "ollama-cloud" else {}
+        body = {
+            "model": model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "stream": False,
+        }
+        if provider == "ollama-local":
+            body["format"] = "json"
+        payload = _post_json(f"{base_url}/api/chat", headers, body)
+        return str((payload.get("message") or {}).get("content", ""))
     if provider == "openai":
         payload = _post_json(
             "https://api.openai.com/v1/responses",

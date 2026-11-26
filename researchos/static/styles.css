@@ -75,6 +75,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .ai-settings-heading span:last-child { overflow: hidden; color: var(--forest); font-family: inherit; font-size: 8px; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
 .ai-settings label { display: block; margin: 7px 0 4px; color: #6e7972; font-size: 8px; font-weight: 650; }
 .ai-settings input, .ai-settings select { width: 100%; min-height: 29px; padding: 6px 8px; border: 1px solid #e1e6df; border-radius: 5px; background: #fff; color: var(--ink); font-size: 9px; }
+.ai-settings .field-help { display: block; margin: 4px 1px 1px; color: #89938c; font-size: 7px; line-height: 1.4; }
 .ai-note { margin: 7px 0; color: #89938c; font-size: 8px; line-height: 1.4; }
 .save-ai-button { width: 100%; min-height: 29px; border: 1px solid #dfe7e1; border-radius: 5px; background: #fff; color: #42534a; font-size: 8px; font-weight: 650; cursor: pointer; }
 .save-ai-button:hover { border-color: #b6cbbd; background: #f5faf6; }

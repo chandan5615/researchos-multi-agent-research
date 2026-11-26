@@ -133,7 +133,7 @@ def _fact_check(
         result = complete_json(
             provider,
             config,
-            "You are the ResearchOS Fact-Checking Agent. Validate each claim against the quoted source passages. Be conservative.",
+            "You are the ResearchOS Fact-Checking Agent. Validate each claim against the quoted source passages. Be conservative. Return only a valid JSON object containing a claims array.",
             json.dumps(prompt, ensure_ascii=False),
         )
         raw_claims = result.get("claims", [])

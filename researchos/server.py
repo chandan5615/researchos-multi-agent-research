@@ -17,12 +17,12 @@ from http import HTTPStatus
 from pathlib import Path
 from socketserver import ThreadingMixIn
 from typing import Any, Callable
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from wsgiref.simple_server import WSGIServer, make_server
 
 from .agents import run_research
 from .documents import DocumentError, extract_document
-from .llm import PROVIDERS, PROVIDER_LABELS, environment_key, model_default
+from .llm import PROVIDERS, PROVIDER_LABELS, environment_key, model_default, ollama_local_url
 from .reports import make_pdf
 from .storage import ResearchStore
 
@@ -76,18 +76,22 @@ def _provider_config(session_id: str, provider: str | None = None) -> dict[str, 
         "provider": selected,
         "api_key": api_key or environment_key(selected),
         "model": selected_model or model_default(selected),
+        "base_url": current.get("base_url") if selected == "ollama-local" and current.get("provider") == selected else (ollama_local_url() if selected == "ollama-local" else None),
     }
 
 
 def _ai_state(session_id: str) -> dict[str, Any]:
     config = _provider_config(session_id)
-    source = "session" if config.get("api_key") and _session_has_key(session_id, str(config["provider"])) else ("environment" if config.get("api_key") else None)
+    selected = str(config["provider"])
+    source = "local" if selected == "ollama-local" else ("session" if config.get("api_key") and _session_has_key(session_id, selected) else ("environment" if config.get("api_key") else None))
     return {
         "provider": config["provider"],
-        "label": PROVIDER_LABELS[str(config["provider"])],
+        "label": PROVIDER_LABELS[selected],
         "model": config["model"],
-        "configured": bool(config.get("api_key")),
+        "base_url": config.get("base_url"),
+        "configured": selected == "ollama-local" or bool(config.get("api_key")),
         "key_source": source,
+        "requires_api_key": selected != "ollama-local",
     }
 
 
@@ -193,12 +197,27 @@ def _handle_api(path: str, method: str, environ: dict[str, Any], session_id: str
         model = str(body.get("model", "")).strip()
         api_key = body.get("api_key", "")
         if provider not in PROVIDERS:
-            raise RequestError("Choose OpenAI, Anthropic, Google Gemini, or OpenRouter.")
+            raise RequestError("Choose a supported AI provider.")
         if not isinstance(api_key, str) or len(api_key.strip()) > 512:
             raise RequestError("API keys must be text and 512 characters or fewer.")
         if len(model) > 160:
             raise RequestError("Model names must be 160 characters or fewer.")
-        value: dict[str, str | None] = {"provider": provider, "model": model or model_default(provider), "api_key": api_key.strip() or None}
+        base_url = None
+        if provider == "ollama-local":
+            candidate = body.get("base_url") or ollama_local_url()
+            if not isinstance(candidate, str) or len(candidate.strip()) > 500:
+                raise RequestError("Ollama server URL must be text and 500 characters or fewer.")
+            candidate = candidate.strip().rstrip("/")
+            parsed = urlsplit(candidate)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path:
+                raise RequestError("Enter the Ollama server root URL, such as http://127.0.0.1:11434, without a path or credentials.")
+            base_url = candidate
+        value: dict[str, str | None] = {
+            "provider": provider,
+            "model": model or model_default(provider),
+            "api_key": None if provider == "ollama-local" else (api_key.strip() or None),
+            "base_url": base_url,
+        }
         with CONFIG_LOCK:
             if session_id not in CONFIGS and len(CONFIGS) >= MAX_CONFIGS:
                 oldest = min(CONFIGS, key=lambda key: CONFIGS[key][1])
